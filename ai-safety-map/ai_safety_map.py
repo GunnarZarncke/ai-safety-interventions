@@ -87,6 +87,8 @@ X_LABELS = [
     "Ethics / public deliberation", "Culture / worldview",
 ]
 
+PIBBSS_LABEL_SCALE = 1.5
+
 Y_LABELS = [
     "Pre-paradigmatic intuition", "Conceptual distinction",
     "Philosophical / theoretical framing", "Toy formalization",
@@ -109,14 +111,31 @@ def selected(dataset: str) -> list[Point]:
     return INTERVENTIONS + PIBBSS
 
 
-def repel_labels(texts, anchors, iterations=600):
-    positions = [[x + (0.018 if x < .5 else -0.018), y + 0.012] for x, y in anchors]
+def y_axis_half(y_half: Optional[str]) -> tuple[float, float, list[float], list[str]]:
+    if y_half == "bottom":
+        return 0.0, 0.5, [i / 20 for i in range(11)], Y_LABELS[:11]
+    if y_half == "top":
+        return 0.5, 1.0, [i / 20 for i in range(10, 21)], Y_LABELS[10:]
+    return 0.0, 1.0, [i / 20 for i in range(21)], Y_LABELS
+
+
+def repel_labels(
+    texts, anchors, scales=None, y_min=0.0, y_max=1.0, iterations=600,
+):
+    if scales is None:
+        scales = [1.0] * len(anchors)
+    positions = [
+        [x + (0.018 * s if x < .5 else -0.018 * s), y + 0.012 * s]
+        for (x, y), s in zip(anchors, scales)
+    ]
+    y_pad = 0.02 * (y_max - y_min)
     for _ in range(iterations):
         for i in range(len(positions)):
             for j in range(i + 1, len(positions)):
                 dx = positions[j][0] - positions[i][0]
                 dy = positions[j][1] - positions[i][1]
-                if abs(dx) < .10 and abs(dy) < .035:
+                sep = max(scales[i], scales[j])
+                if abs(dx) < .10 * sep and abs(dy) < .035 * sep:
                     sx = -1 if dx >= 0 else 1
                     sy = -1 if dy >= 0 else 1
                     positions[i][0] += sx * .0015
@@ -127,24 +146,31 @@ def repel_labels(texts, anchors, iterations=600):
             positions[i][0] += .01 * (ax - positions[i][0])
             positions[i][1] += .01 * (ay - positions[i][1])
             positions[i][0] = min(.98, max(.02, positions[i][0]))
-            positions[i][1] = min(.98, max(.02, positions[i][1]))
+            positions[i][1] = min(y_max - y_pad, max(y_min + y_pad, positions[i][1]))
     for text, (x, y) in zip(texts, positions):
         text.set_position((x, y))
 
 
-def render(dataset, output, width, height, dpi, label_scale, show_trends, show_uncertainty):
+def render(
+    dataset, output, width, height, dpi, label_scale, show_trends, show_uncertainty,
+    y_half=None,
+):
     points = selected(dataset)
+    y_min, y_max, y_ticks, y_labels = y_axis_half(y_half)
     fig, ax = plt.subplots(figsize=(width, height), dpi=dpi)
     ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
+    ax.set_ylim(y_min, y_max)
     ax.grid(True, alpha=.18, linewidth=.45)
 
     colors = {"interventions": "#1f77b4", "pibbss": "#d62728"}
     markers = {"interventions": "o", "pibbss": "s"}
 
-    texts, anchors = [], []
+    texts, anchors, scales = [], [], []
+    pibbss_zoom = dataset == "pibbss" and y_half is not None
+    font_scale = PIBBSS_LABEL_SCALE if pibbss_zoom else 1.0
     for p in points:
         c = colors[p.dataset]
+        point_scale = PIBBSS_LABEL_SCALE if p.dataset == "pibbss" and y_half else 1.0
         if show_trends and p.start_x is not None and p.start_y is not None:
             ax.add_patch(FancyArrowPatch(
                 (p.start_x, p.start_y), (p.x, p.y),
@@ -158,30 +184,34 @@ def render(dataset, output, width, height, dpi, label_scale, show_trends, show_u
             )
         ax.scatter(p.x, p.y, s=58, marker=markers[p.dataset], color=c, alpha=.92, zorder=3)
         t = ax.text(
-            p.x, p.y, p.name, fontsize=7.8 * label_scale,
+            p.x, p.y, p.name, fontsize=7.8 * label_scale * point_scale,
             color=c, ha="left", va="bottom",
             bbox=dict(boxstyle="round,pad=.18", fc="white", ec=c, alpha=.84),
             zorder=4,
         )
         texts.append(t)
         anchors.append((p.x, p.y))
+        scales.append(point_scale)
 
-    repel_labels(texts, anchors)
+    repel_labels(texts, anchors, scales, y_min=y_min, y_max=y_max)
 
     ax.set_xticks([i / 10 for i in range(11)])
-    ax.set_xticklabels(X_LABELS, rotation=35, ha="right", fontsize=8)
-    ax.set_yticks([i / 20 for i in range(21)])
-    ax.set_yticklabels(Y_LABELS, fontsize=7.2)
+    ax.set_xticklabels(X_LABELS, rotation=35, ha="right", fontsize=8 * font_scale)
+    ax.set_yticks(y_ticks)
+    ax.set_yticklabels(y_labels, fontsize=7.2 * font_scale)
 
-    ax.set_xlabel("Academic approach: hard → soft", fontsize=13)
-    ax.set_ylabel("Research maturity: pre-paradigmatic → mature deployment", fontsize=13)
+    ax.set_xlabel("Academic approach: hard → soft", fontsize=13 * font_scale)
+    ax.set_ylabel(
+        "Research maturity: pre-paradigmatic → mature deployment",
+        fontsize=13 * font_scale,
+    )
     ax.set_title(
         {
             "interventions": "AI safety interventions",
             "pibbss": "PIBBSS 2026 projects",
             "both": "AI safety interventions and PIBBSS 2026 projects",
         }[dataset],
-        fontsize=17,
+        fontsize=17 * font_scale,
         pad=14,
     )
 
@@ -190,7 +220,7 @@ def render(dataset, output, width, height, dpi, label_scale, show_trends, show_u
         handles.append(Line2D([0], [0], marker="o", linestyle="", color=colors["interventions"], label="Intervention families"))
     if dataset in ("pibbss", "both"):
         handles.append(Line2D([0], [0], marker="s", linestyle="", color=colors["pibbss"], label="PIBBSS projects"))
-    ax.legend(handles=handles, loc="upper left", framealpha=.92)
+    ax.legend(handles=handles, loc="upper left", framealpha=.92, fontsize=10 * font_scale)
 
     fig.tight_layout()
     fig.savefig(output, bbox_inches="tight")
@@ -207,10 +237,16 @@ def main():
     parser.add_argument("--label-scale", type=float, default=1.0)
     parser.add_argument("--show-trends", action="store_true")
     parser.add_argument("--show-uncertainty", action="store_true")
+    parser.add_argument(
+        "--y-half",
+        choices=["bottom", "top"],
+        default=None,
+        help="show only the bottom or top half of the vertical maturity axis",
+    )
     args = parser.parse_args()
     render(
         args.dataset, args.output, args.width, args.height, args.dpi,
-        args.label_scale, args.show_trends, args.show_uncertainty
+        args.label_scale, args.show_trends, args.show_uncertainty, args.y_half,
     )
     print(args.output.resolve())
 
