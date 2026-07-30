@@ -7,6 +7,8 @@ Scatter plots that place AI safety intervention families and [PIBBSS 2026](https
 
 Blue circles are intervention families from the broader AI safety literature. Red squares are PIBBSS 2026 project proposals.
 
+![PIBBSS 2026 projects map](ai_safety_map_pibbss.png)
+
 ## Setup
 
 ```bash
