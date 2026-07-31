@@ -61,7 +61,7 @@ INTERVENTIONS = [
 
 PIBBSS = [
     Point("Infra-Bayesianism — Vanessa Kosoy", .06, .21, "pibbss", uncertainty_x=.025, uncertainty_y=.025),
-    Point("Infra-Bayesian conceptual work — Ohad", .045, .075, "pibbss", uncertainty_x=.020, uncertainty_y=.020),
+    Point("Efficient string prediction — Ohad", .045, .25, "pibbss", uncertainty_x=.020, uncertainty_y=.020),
     Point("Human Inductive Biases Project — Chris Pang", .105, .135, "pibbss", uncertainty_x=.025, uncertainty_y=.025),
     Point("Learning dynamics, predictors and debate — Stephan", .175, .225, "pibbss", uncertainty_x=.025, uncertainty_y=.025),
     Point("SJ's theory of agency ('on a good day')", .145, .075, "pibbss", uncertainty_x=.025, uncertainty_y=.025),
